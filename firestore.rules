@@ -10,9 +10,9 @@ service cloud.firestore {
 
       // 立替の記録（items）と精算済みの送金（pays）
       match /{col}/{docId} {
-        allow read, write: if tripId.size() >= 20
-                           && col in ['items', 'pays']
-                           && (request.resource == null || request.resource.data.size() <= 12);
+        allow read, delete: if tripId.size() >= 20 && col in ['items', 'pays'];
+        allow create, update: if tripId.size() >= 20 && col in ['items', 'pays']
+                              && request.resource.data.size() <= 12;
       }
     }
   }
