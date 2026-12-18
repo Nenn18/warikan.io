@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 旅行1つ = trips/{旅行ID}
+    // 旅行IDは招待リンクに入っている24文字のランダムな文字列で、
+    // これを知っている人（＝リンクを受け取った人）だけが読み書きできる。
+    // 旅行の一覧を取ること（他人の旅行を探すこと）はできない。
+    match /trips/{tripId} {
+      allow get, create, update: if tripId.size() >= 20;
+
+      // 立替の記録（items）と精算済みの送金（pays）
+      match /{col}/{docId} {
+        allow read, write: if tripId.size() >= 20
+                           && col in ['items', 'pays']
+                           && (request.resource == null || request.resource.data.size() <= 12);
+      }
+    }
+  }
+}
