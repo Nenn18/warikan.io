@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>旅行の立替精算</title>
+<meta name="claude:search" content="グループ旅行の立替精算ツール。誰がいくら立て替えたかを記録すると、最少回数の送金で割り勘になる「誰が誰にいくら払うか」を計算する。割り勘アプリ、立替精算表、Splitwise のような清算計算機。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#111,#eeeae4);--mut:light-dark(#5d5853,#a49d95);--pan:light-dark(#fff,#221f1c);--ln:light-dark(#cfcac3,#3a3632);--acc:#c8371e;--acc2:light-dark(#c8371e,#ff6a4d);--pos:light-dark(#1d5fa8,#7db3f0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.scroll{overflow-x:auto}
+header,main{max-width:1240px;margin:0 auto;padding:0 16px}
+header{padding-top:28px;padding-bottom:12px;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 20px}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0;font-weight:700}
+header p{margin:0;color:var(--mut)}
+h2{font-size:20px;margin:0 0 12px;line-height:1.2}
+main{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px;padding-bottom:40px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+section{background:var(--pan);border:1px solid var(--ln);border-radius:6px;padding:18px}
+#result{background:var(--ink);color:var(--bg);border:0;grid-row:span 2}
+#result h2{color:inherit}
+.big{font-size:clamp(26px,4.5vw,36px);font-weight:700;line-height:1.1;margin:0 0 4px}
+.sub{color:color-mix(in srgb,var(--bg) 70%,var(--ink));margin:0 0 16px;font-size:15px}
+ol.tx{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:8px}
+ol.tx li{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px 14px;background:color-mix(in srgb,var(--bg) 10%,var(--ink));border-radius:6px}
+ol.tx .who{font-weight:600;font-size:18px;overflow-wrap:anywhere}
+ol.tx .arr{color:var(--acc2);font-weight:700}
+ol.tx .amt{font-weight:700;font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap}
+ol.tx li.done{opacity:.45}ol.tx li.done .amt{text-decoration:line-through}
+ol.tx input{width:22px;height:22px;accent-color:var(--acc)}
+.empty{padding:16px;border:1px dashed color-mix(in srgb,var(--bg) 40%,var(--ink));border-radius:6px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--ln)}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;font-size:14px;color:var(--mut)}
+#result th{color:inherit;opacity:.7}#result td,#result th{border-color:color-mix(in srgb,var(--bg) 25%,var(--ink))}
+.p{color:var(--pos)}.n{color:var(--acc2)}#result .p{color:#7db3f0}#result .n{color:#ff7b5f}
+label{display:block;font-size:14px;font-weight:600;margin:0 0 4px}
+input[type=text],input[type=number],input:not([type]),select{width:100%;font:inherit;font-size:16px;padding:10px 12px;min-height:44px;border:1px solid var(--ln);border-radius:6px;background:var(--bg);color:var(--ink)}
+input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) minmax(0,1.2fr);gap:10px;margin-bottom:12px}
+@media(max-width:520px){.row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.row>div:first-child{grid-column:1/-1}}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chips label{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:400;font-size:15px;padding:8px 12px;min-height:40px;border:1px solid var(--ln);border-radius:999px;cursor:pointer;background:var(--bg)}
+.chips label:has(input:checked){background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips input{accent-color:var(--acc);width:16px;height:16px;margin:0}
+button{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border-radius:6px;border:1px solid var(--ink);background:var(--pan);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.sm{min-height:36px;padding:4px 10px;font-size:14px;font-weight:400}
+#result button{background:transparent;color:inherit;border-color:currentColor}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+ul.list{list-style:none;margin:0;padding:0}
+ul.list li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ln)}
+ul.list .t{font-weight:600;overflow-wrap:anywhere}ul.list .m{font-size:14px;color:var(--mut)}
+ul.list .y{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hint{font-size:14px;color:var(--mut);margin:8px 0 0}
+#result .hint{color:inherit;opacity:.7}
+textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,Menlo,monospace;padding:8px;border:1px solid var(--ln);border-radius:6px;background:var(--bg);color:var(--ink)}
+details summary{cursor:pointer;font-weight:600;min-height:32px}
+.paid{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:4px}
+.paid li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:15px;padding:6px 0;border-bottom:1px solid color-mix(in srgb,var(--bg) 25%,var(--ink))}
+.paid .amt{font-weight:700;font-variant-numeric:tabular-nums;margin-inline-start:auto}
+.paid time{opacity:.7;font-size:13px}
+li.sep{display:block!important;text-align:center;font-size:13px;color:var(--mut);border-bottom:2px solid var(--acc)!important;padding:6px 0 4px!important}
+.toast{display:flex;gap:12px;align-items:center}.toast button{min-height:32px;padding:2px 10px;font-size:14px;background:transparent;color:inherit;border-color:currentColor}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1;pointer-events:auto}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>旅行の立替精算</h1>
+  <p>立て替えた分を入力 → 最少回数の送金で割り勘</p>
+</header>
+<main>
+  <section id="result" aria-live="polite">
+    <h2>精算：誰が誰にいくら払う？</h2>
+    <p class="big" id="total">合計 ¥0</p>
+    <p class="sub" id="persub"></p>
+    <ol class="tx" id="tx"></ol>
+    <p class="hint" style="margin:-6px 0 12px">払い終わったらチェック → その送金は「精算済み」に移り、残りの計算から差し引かれます。</p>
+    <div class="acts" style="margin-bottom:18px"><button id="copyRes">結果をコピー（LINE等に貼る用）</button></div>
+    <div id="paidBox" hidden>
+      <h2>精算済みの送金</h2>
+      <ul class="paid" id="paid"></ul>
+    </div>
+    <h2>一人ずつの内訳</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>名前</th><th>立替た額</th><th>負担すべき額</th><th>精算済み</th><th>残り</th></tr></thead>
+      <tbody id="bal"></tbody>
+    </table></div>
+    <p class="hint">「精算済み」は送金した額（＋）と受け取った額（−）。「残り」がプラスの人はまだ受け取る側、マイナスの人はまだ払う側です。1円未満の端数は先頭のメンバーから1円ずつ割り振っています。</p>
+  </section>
+
+  <section>
+    <h2 id="formTitle">立替を記録する</h2>
+    <form id="f" autocomplete="off">
+      <div class="row">
+        <div><label for="desc">内容</label><input id="desc" type="text" placeholder="例：レンタカー"></div>
+        <div><label for="payer">払った人</label><select id="payer"></select></div>
+        <div><label for="amt">金額（円）</label><input id="amt" type="number" inputmode="numeric" min="1" step="1" placeholder="0"></div>
+      </div>
+      <label>誰の分？（割る対象）</label>
+      <div class="chips" id="parts"></div>
+      <div class="acts">
+        <button class="pri" type="submit" id="save">追加</button>
+        <button type="button" id="allOn" class="sm">全員</button>
+        <button type="button" id="cancel" class="sm" hidden>編集をやめる</button>
+      </div>
+    </form>
+  </section>
+
+  <section>
+    <h2>記録一覧 <span id="cnt" style="color:var(--mut);font-weight:400;font-size:15px"></span></h2>
+    <ul class="list" id="list"></ul>
+    <div class="acts" style="margin-top:12px"><button type="button" class="sm" id="undo" hidden>削除を取り消す</button></div>
+  </section>
+
+  <section>
+    <h2>メンバー</h2>
+    <div class="names" id="names"></div>
+    <div class="acts" style="margin-top:10px">
+      <button type="button" class="sm" id="addM">＋ メンバー追加</button>
+      <button type="button" class="sm" id="delM">最後の人を外す</button>
+    </div>
+    <p class="hint">名前はあとから変えても記録はそのまま引き継がれます。</p>
+  </section>
+
+  <section>
+    <details>
+      <summary>バックアップ・共有・リセット</summary>
+      <p class="hint">データはこのブラウザだけに保存されます。別の端末に移すときや念のための保存に、下のテキストをコピーしてメモ等に残してください。貼り付けて「読み込む」で復元できます。</p>
+      <textarea id="bk" aria-label="バックアップ用データ"></textarea>
+      <div class="acts" style="margin-top:8px">
+        <button type="button" class="sm" id="bkCopy">データをコピー</button>
+        <button type="button" class="sm" id="bkLoad">貼り付けた内容を読み込む</button>
+        <button type="button" class="sm" id="sample">サンプルを入れる</button>
+        <button type="button" class="sm" id="reset">全部消す</button>
+      </div>
+      <p class="hint" id="resetMsg" hidden></p>
+    </details>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"><span id="toastT"></span><button type="button" id="toastU" hidden>取り消す</button></div>
+
+<script>
+{
+const KEY='warikan-v1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP');
+const fmt=t=>{if(!t)return'';const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`};
+let uid=()=>Math.random().toString(36).slice(2,9);
+
+const blank=()=>({members:['Aさん','Bさん','Cさん','Dさん','Eさん','Fさん','Gさん'].map(n=>({id:uid(),name:n})),items:[],pays:[]});
+const sampleData=()=>{const s=blank();const m=s.members.map(x=>x.id);
+  s.members.forEach((x,i)=>x.name=['たろう','はなこ','けん','ゆき','しょう','みか','りく'][i]);
+  s.items=[
+    {id:uid(),desc:'レンタカー2台',payer:m[0],amount:42000,parts:[...m]},
+    {id:uid(),desc:'旅館（1泊）',payer:m[1],amount:84000,parts:[...m]},
+    {id:uid(),desc:'高速・ガソリン',payer:m[2],amount:12600,parts:[...m]},
+    {id:uid(),desc:'夕食（居酒屋）',payer:m[3],amount:27300,parts:[...m]},
+    {id:uid(),desc:'ジェットスキー',payer:m[4],amount:18000,parts:[m[0],m[2],m[4]]},
+    {id:uid(),desc:'お土産まとめ買い',payer:m[1],amount:6500,parts:[m[1],m[5]]},
+  ];return s};
+
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!Array.isArray(S.members))S=null;
+let editing=null,lastDel=null;
+
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}window.claude?.hot?.snapshot?.(()=>S)}
+const nameOf=id=>S.members.find(m=>m.id===id)?.name??'(削除済み)';
+
+/* 計算：各人の立替額・負担額・差引 */
+function balances(){
+  const b={};S.members.forEach(m=>b[m.id]={paid:0,owe:0,set:0});
+  for(const it of S.items){
+    const ps=it.parts.filter(p=>b[p]);if(!ps.length||!b[it.payer])continue;
+    const base=Math.floor(it.amount/ps.length);let rem=it.amount-base*ps.length;
+    b[it.payer].paid+=it.amount;
+    // 端数はメンバー順で先の人から1円ずつ
+    const ord=S.members.map(m=>m.id).filter(id=>ps.includes(id));
+    ord.forEach(p=>{b[p].owe+=base+(rem>0?1:0);rem--});
+  }
+  // 精算済みの送金：送った人は＋（払った扱い）、受け取った人は−
+  for(const p of S.pays){if(b[p.from])b[p.from].set+=p.amount;if(b[p.to])b[p.to].set-=p.amount}
+  for(const v of Object.values(b))v.net=v.paid-v.owe+v.set;
+  return b;
+}
+/* 最少送金：一番もらう人と一番払う人をマッチさせていく */
+function settle(b){
+  const cr=[],db=[];
+  for(const[id,v]of Object.entries(b)){const d=v.net;if(d>0)cr.push({id,a:d});else if(d<0)db.push({id,a:-d})}
+  const out=[];
+  // まず同額ペアを先に処理（回数削減）
+  for(const d of db){const c=cr.find(c=>c.a===d.a&&c.a>0);if(c&&d.a>0){out.push({from:d.id,to:c.id,a:d.a});c.a=0;d.a=0}}
+  while(true){
+    const c=cr.filter(x=>x.a>0).sort((x,y)=>y.a-x.a)[0],d=db.filter(x=>x.a>0).sort((x,y)=>y.a-x.a)[0];
+    if(!c||!d)break;const a=Math.min(c.a,d.a);out.push({from:d.id,to:c.id,a});c.a-=a;d.a-=a;
+  }
+  return out;
+}
+
+function render(skipNames){
+  // メンバー名
+  if(!skipNames)$('names').innerHTML=S.members.map((m,i)=>`<input type="text" id="nm-${m.id}" data-i="${i}" value="${esc(m.name)}" aria-label="メンバー${i+1}の名前">`).join('');
+  // 払った人 & 対象
+  const pv=$('payer').value;
+  $('payer').innerHTML=S.members.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('');
+  if(S.members.some(m=>m.id===pv))$('payer').value=pv;
+  const checked=new Set([...document.querySelectorAll('#parts input:checked')].map(x=>x.value));
+  const fresh=!$('parts').children.length;
+  $('parts').innerHTML=S.members.map(m=>`<label><input type="checkbox" id="pt-${m.id}" value="${m.id}" ${fresh||checked.has(m.id)||!$('pt-'+m.id)?'checked':''}>${esc(m.name)}</label>`).join('');
+  // 一覧
+  $('cnt').textContent=S.items.length?`${S.items.length}件`:'';
+  const lastPay=S.pays.at(-1);
+  $('list').innerHTML=S.items.length?S.items.slice().reverse().map(it=>{
+    const sep=lastPay&&lastPay.upTo===it.id&&it!==S.items.at(-1)?`<li class="sep">▲ 前回の精算後に追加 ／ ▼ ここまでは ${esc(fmt(lastPay.at))} に精算済み</li>`:'';
+    const all=it.parts.length===S.members.length&&S.members.every(m=>it.parts.includes(m.id));
+    const who=all?'全員':it.parts.map(nameOf).join('・');
+    return sep+`<li><div><div class="t">${esc(it.desc||'（内容なし）')}</div><div class="m">${esc(nameOf(it.payer))}が立替 → ${esc(who)}で${it.parts.length}等分</div></div><span class="y">${yen(it.amount)}</span><span><button class="sm" data-ed="${it.id}">編集</button> <button class="sm" data-del="${it.id}" aria-label="削除">削除</button></span></li>`}).join('')
+    :'<li><div class="m">まだ記録がありません。右上（スマホでは上）のフォームから追加してください。</div></li>';
+  // 計算
+  const b=balances(),tx=settle(b);
+  const total=S.items.reduce((s,i)=>s+i.amount,0);
+  $('total').textContent=tx.length?`${tx.length}回の送金で精算完了`:(total?'精算は不要です':'記録を追加すると結果が出ます');
+  $('persub').textContent=`立替合計 ${yen(total)}・${S.members.length}人・記録${S.items.length}件`;
+  const tl=tx.reduce((s,t)=>s+t.a,0);
+  if(tx.length)$('total').textContent=`残り${tx.length}回の送金で精算完了`;
+  else $('total').textContent=S.pays.length?'全員の精算が済んでいます':(total?'精算は不要です':'記録を追加すると結果が出ます');
+  $('persub').textContent=`立替合計 ${yen(total)}・${S.members.length}人・記録${S.items.length}件`+(S.pays.length?`・精算済み ${S.pays.length}件`:'')+(tx.length?`・未精算 ${yen(tl)}`:'');
+  $('tx').innerHTML=tx.length?tx.map((t,i)=>`<li><span class="who">${esc(nameOf(t.from))}</span><span class="arr">→</span><span class="who">${esc(nameOf(t.to))}</span><span style="display:flex;gap:10px;align-items:center"><span class="amt">${yen(t.a)}</span><input type="checkbox" data-pay="${i}" aria-label="${esc(nameOf(t.from))}から${esc(nameOf(t.to))}へ支払い済みにする"></span></li>`).join('')
+    :`<li class="empty" style="display:block">${S.pays.length?'未精算の送金はありません。このあと立替を追加すると、その分だけがここに出ます。':total?'全員の負担がちょうど釣り合っています。':'ここに「誰 → 誰 いくら」が表示されます。'}</li>`;
+  $('paidBox').hidden=!S.pays.length;
+  $('paid').innerHTML=S.pays.slice().reverse().map(p=>`<li><span>${esc(nameOf(p.from))} → ${esc(nameOf(p.to))}</span><time>${esc(fmt(p.at))}</time><span class="amt">${yen(p.amount)}</span><button class="sm" data-unpay="${esc(p.id)}">取り消す</button></li>`).join('');
+  const sg=n=>`${n>0?'+':n<0?'−':''}${yen(Math.abs(n))}`;
+  $('bal').innerHTML=S.members.map(m=>{const v=b[m.id],d=v.net;return `<tr><td>${esc(m.name)}</td><td>${yen(v.paid)}</td><td>${yen(v.owe)}</td><td>${v.set?sg(v.set):'—'}</td><td class="${d>0?'p':d<0?'n':''}">${d?sg(d):'済'}</td></tr>`}).join('');
+  $('bk').value=JSON.stringify(S);
+  window._tx=tx;
+}
+
+function toast(t,undo){const e=$('toast');$('toastT').textContent=t;$('toastU').hidden=!undo;$('toastU').onclick=()=>{e.classList.remove('on');undo&&undo()};e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),undo?5000:1800)}
+async function copy(t,msg){try{await navigator.clipboard.writeText(t);toast(msg)}catch(e){toast('コピーできませんでした。長押しで選択してください')}}
+
+function resetForm(){editing=null;$('desc').value='';$('amt').value='';$('save').textContent='追加';$('formTitle').textContent='立替を記録する';$('cancel').hidden=true;document.querySelectorAll('#parts input').forEach(x=>x.checked=true)}
+
+$('f').addEventListener('submit',e=>{e.preventDefault();
+  const amount=Math.round(Number($('amt').value));
+  const parts=[...document.querySelectorAll('#parts input:checked')].map(x=>x.value);
+  if(!(amount>0)){toast('金額を入力してください');$('amt').focus();return}
+  if(!parts.length){toast('割る対象を1人以上選んでください');return}
+  const rec={id:editing||uid(),desc:$('desc').value.trim(),payer:$('payer').value,amount,parts};
+  if(editing)S.items=S.items.map(i=>i.id===editing?rec:i);else S.items.push(rec);
+  toast(editing?'更新しました':'追加しました');
+  resetForm();save();render();$('desc').focus();
+});
+$('cancel').onclick=resetForm;
+$('allOn').onclick=()=>{const boxes=[...document.querySelectorAll('#parts input')];const all=boxes.every(x=>x.checked);boxes.forEach(x=>x.checked=!all)};
+$('list').addEventListener('click',e=>{
+  const ed=e.target.dataset.ed,del=e.target.dataset.del;
+  if(ed){const it=S.items.find(i=>i.id===ed);editing=ed;$('desc').value=it.desc;$('payer').value=it.payer;$('amt').value=it.amount;
+    document.querySelectorAll('#parts input').forEach(x=>x.checked=it.parts.includes(x.value));
+    $('save').textContent='更新';$('formTitle').textContent='記録を編集中';$('cancel').hidden=false;$('f').scrollIntoView({behavior:'smooth',block:'center'});}
+  if(del){const i=S.items.findIndex(x=>x.id===del);lastDel={it:S.items[i],i};S.items.splice(i,1);$('undo').hidden=false;if(editing===del)resetForm();save();render()}
+});
+$('undo').onclick=()=>{if(lastDel){S.items.splice(lastDel.i,0,lastDel.it);lastDel=null;$('undo').hidden=true;save();render()}};
+$('names').addEventListener('input',e=>{const i=+e.target.dataset.i;S.members[i].name=e.target.value;save();
+  render(true)});// 名前欄自体は再描画しない（日本語入力中の変換を壊さない）
+$('addM').onclick=()=>{S.members.push({id:uid(),name:'メンバー'+(S.members.length+1)});save();render()};
+$('delM').onclick=()=>{const m=S.members.at(-1);if(!m)return;
+  if(S.items.some(i=>i.payer===m.id||i.parts.includes(m.id))||S.pays.some(p=>p.from===m.id||p.to===m.id)){toast(`${m.name}さんを含む記録があるので外せません`);return}
+  S.members.pop();save();render()};
+$('tx').addEventListener('change',e=>{const i=e.target.dataset.pay;if(i==null)return;const t=(window._tx||[])[+i];if(!t)return;
+  const p={id:uid(),from:t.from,to:t.to,amount:t.a,at:Date.now(),upTo:S.items.at(-1)?.id??null};
+  S.pays.push(p);save();render();
+  toast(`${nameOf(t.from)} → ${nameOf(t.to)} ${yen(t.a)} を精算済みにしました`,()=>{S.pays=S.pays.filter(x=>x.id!==p.id);save();render()})});
+$('paid').addEventListener('click',e=>{const id=e.target.dataset.unpay;if(!id)return;const p=S.pays.find(x=>x.id===id);S.pays=S.pays.filter(x=>x.id!==id);save();render();
+  toast('精算済みを取り消しました',()=>{S.pays.push(p);S.pays.sort((a,b)=>a.at-b.at);save();render()})});
+$('copyRes').onclick=()=>{const tx=window._tx||[];const total=S.items.reduce((s,i)=>s+i.amount,0);
+  const lines=['【旅行の精算】',`立替合計 ${yen(total)}（${S.members.length}人）`,'',(S.pays.length?'▼ 残りの送金':'▼ 送金'),...(tx.length?tx.map(t=>`${nameOf(t.from)} → ${nameOf(t.to)}：${yen(t.a)}`):['なし（精算済み）']),...(S.pays.length?['','▼ 精算済み',...S.pays.map(p=>`${nameOf(p.from)} → ${nameOf(p.to)}：${yen(p.amount)}（${fmt(p.at)}）`)]:[]),'','― 内訳 ―',...S.items.map(i=>`・${i.desc||'（内容なし）'} ${yen(i.amount)}（${nameOf(i.payer)}立替／${i.parts.length}人割）`)];
+  copy(lines.join('\n'),'結果をコピーしました')};
+$('bkCopy').onclick=()=>copy(JSON.stringify(S),'データをコピーしました');
+$('bkLoad').onclick=()=>{try{const d=JSON.parse($('bk').value);if(!Array.isArray(d.members)||!Array.isArray(d.items))throw 0;S=d;norm();resetForm();save();render();toast('読み込みました')}catch(e){toast('データの形式が正しくありません')}};
+$('sample').onclick=()=>{S=sampleData();resetForm();$('parts').innerHTML='';save();render();toast('サンプルを入れました')};
+let armed=0;$('reset').onclick=()=>{if(!armed){armed=1;$('reset').textContent='本当に全部消す（もう一度押す）';setTimeout(()=>{armed=0;$('reset').textContent='全部消す'},4000);return}
+  armed=0;$('reset').textContent='全部消す';S=blank();resetForm();$('parts').innerHTML='';save();render();toast('リセットしました')};
+
+function norm(){S.pays=Array.isArray(S.pays)?S.pays:[];
+  // 旧版のチェック（from>to:金額）を精算済みの送金に変換
+  if(S.done){for(const k of Object.keys(S.done)){const m=k.match(/^(.+)>(.+):(\d+)$/);if(m)S.pays.push({id:uid(),from:m[1],to:m[2],amount:+m[3],at:Date.now(),upTo:S.items.at(-1)?.id??null})}delete S.done}}
+function start(d){if(d&&Array.isArray(d.members))S=d;if(!S)S=blank();norm();render();save()}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>
