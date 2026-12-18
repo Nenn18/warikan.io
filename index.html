@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="割り勘">
 <title>旅行の立替精算</title>
-<meta name="claude:search" content="グループ旅行の立替精算ツール。誰がいくら立て替えたかを記録すると、最少回数の送金で割り勘になる「誰が誰にいくら払うか」を計算し、払い終わった送金は精算済みとして差し引く。入力・記録・精算・メンバーの4タブに分かれたiPhone風の割り勘アプリで、招待リンクで仲間と記録を同期できる。">
+<meta name="claude:search" content="グループ旅行の立替精算ツール。誰がいくら立て替えたかを記録すると、最少回数の送金で割り勘になる「誰が誰にいくら払うか」を計算し、払い終わった送金は精算済みとして差し引く。入力・記録・精算・メンバーの4タブに分かれたiPhone風の割り勘アプリで、招待リンクで仲間と記録を同期でき、メンバーの違う複数の旅行を切り替えて使える。">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <!-- Firebaseの設定（ファイルが無い・空のときは、この端末だけに保存するモードで動く） -->
 <script src="firebase-config.js"></script>
@@ -106,6 +106,25 @@ textarea{width:100%;min-height:96px;font:12px/1.4 ui-monospace,Menlo,monospace;p
 .share-on h3{margin:0 0 6px;font-size:22px;overflow-wrap:anywhere}
 .trips button{width:100%;text-align:left;border:0;background:none;padding:12px 0;min-height:44px;display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--ln)}
 .trips button:last-child{border-bottom:0}
+.tripbar{position:sticky;top:0;z-index:5;margin:0 -16px;padding:calc(env(safe-area-inset-top) + 6px) 16px 6px;background:color-mix(in srgb,var(--bg) 92%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.tripbar[hidden]{display:none}
+.tripbar button{display:flex;align-items:center;gap:8px;max-width:100%;border:0;border-radius:999px;background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.08);padding:6px 14px 6px 8px;min-height:40px;font-size:15px;font-weight:700}
+.tripbar .dot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--accS);color:var(--accT);flex:none}
+.tripbar .dot svg{width:15px;height:15px}
+.tripbar .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tripbar .cv{color:var(--mut);font-weight:400}
+dialog{border:0;border-radius:18px 18px 0 0;width:100%;max-width:640px;margin:auto auto 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 18px);background:var(--bg);color:var(--ink);max-height:88vh;overflow:auto}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+dialog h2{margin:0 0 12px;font-size:22px}
+.trow{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--ln)}
+.trow:last-child{border-bottom:0}
+.trow .sel{flex:1;display:flex;align-items:center;gap:10px;border:0;background:none;text-align:left;padding:12px 0;min-height:52px}
+.trow .sel b{display:block;font-size:16px;overflow-wrap:anywhere}.trow .sel small{color:var(--mut);font-size:12px}
+.trow .mk{width:22px;color:var(--acc);flex:none;display:grid;place-items:center}.trow .mk svg{width:18px;height:18px}
+.trow .rm{border:0;background:var(--fill);color:var(--mut);border-radius:8px;font-size:13px;padding:6px 10px;min-height:34px}
+.nmrow{display:flex;gap:8px;align-items:center}.nmrow input{margin-bottom:8px}
+.tx .pp.open{border:0;background:none;text-align:left;padding:0;color:inherit;font:inherit;font-size:17px;font-weight:600;cursor:pointer}
+.tx .pp.open small{display:block;font-size:12px;font-weight:400;color:var(--mut)}
 .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 74px);transform:translateX(-50%);background:rgba(28,28,30,.94);color:#fff;padding:10px 14px;border-radius:12px;opacity:0;pointer-events:none;transition:opacity .2s;display:flex;gap:12px;align-items:center;font-size:14px;width:max-content;max-width:calc(100% - 32px);z-index:20}
 .toast.on{opacity:1;pointer-events:auto}
 .toast button{border:0;background:none;color:#ff9f8a;font-weight:700;padding:6px 4px;flex:none}
@@ -114,6 +133,7 @@ textarea{width:100%;min-height:96px;font:12px/1.4 ui-monospace,Menlo,monospace;p
 </head>
 <body>
 <main>
+  <div class="tripbar" id="tripbar" hidden><button type="button" id="tripBtn" aria-haspopup="dialog"><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="7" width="16" height="13" rx="2.5"/><path d="M9 7V4.5h6V7M4 12h16"/></svg></span><span class="nm" id="tripBtnName"></span><span class="cv">▾</span></button></div>
   <!-- ===== 入力 ===== -->
   <section class="screen" id="s-input">
     <header class="ph">
@@ -152,11 +172,12 @@ textarea{width:100%;min-height:96px;font:12px/1.4 ui-monospace,Menlo,monospace;p
     </header>
     <div class="hero"><div class="big" id="total"></div><div class="s" id="persub"></div></div>
     <div class="card flat"><ol class="tx" id="tx"></ol></div>
-    <p class="hint" style="margin-top:-6px">払い終わったら ✓ をタップ。その送金は「精算済み」に移り、残りの計算から差し引かれます。</p>
-    <button type="button" class="sub" id="copyRes" style="margin-top:12px">結果をコピー（LINEなどに貼る用）</button>
+    <p class="hint" style="margin-top:-6px">全額払ったら ✓ をタップ。一部だけ払ったときは名前の部分をタップして金額を変えて記録できます。記録した分は残りの計算から差し引かれます。</p>
+    <button type="button" class="pri" id="payNew" style="margin-top:12px">＋ 支払いを記録（一部だけ・別の人へ）</button>
+    <button type="button" class="sub" id="copyRes">結果をコピー（LINEなどに貼る用）</button>
 
     <div id="paidBox" hidden>
-      <div class="sec">精算済みの送金</div>
+      <div class="sec">支払いの記録（精算済み）</div>
       <div class="card flat"><ul class="tx paid" id="paid"></ul></div>
     </div>
 
@@ -178,15 +199,11 @@ textarea{width:100%;min-height:96px;font:12px/1.4 ui-monospace,Menlo,monospace;p
     </div>
     <div class="sec">みんなで共有（同期）</div>
     <div class="card" id="shareOff">
-      <p class="hint" style="margin:0 0 12px">共有を始めると、招待リンクを開いた全員のスマホで同じ記録を見たり入力したりできます。誰かが追加すると、ほかの人の画面にもすぐ反映されます。</p>
+      <p class="hint" style="margin:0 0 12px">今この端末に入っている記録とメンバーを、そのまま共有の旅行にします。共有を始めると、招待リンクを開いた全員のスマホで同じ記録を見たり入力したりできます。誰かが追加すると、ほかの人の画面にもすぐ反映されます。</p>
       <div class="lab"><label for="tripName">旅行の名前</label></div>
       <input id="tripName" type="text" placeholder="例：沖縄 2027">
       <button type="button" class="pri" id="shareStart">今の記録で共有を始める</button>
       <p class="hint" id="noFb" hidden style="margin-inline:0">Firebase の設定がまだなので、共有は使えません（同じフォルダの firebase-config.js を設定すると使えるようになります）。</p>
-      <div id="tripsBox" hidden>
-        <div class="lab" style="margin-top:16px"><span>前に参加した旅行</span></div>
-        <div class="trips" id="trips"></div>
-      </div>
     </div>
     <div class="card share-on" id="shareOn" hidden>
       <div class="eb">共有中の旅行</div>
@@ -194,8 +211,7 @@ textarea{width:100%;min-height:96px;font:12px/1.4 ui-monospace,Menlo,monospace;p
       <span class="pill" id="sync">接続中…</span>
       <button type="button" class="pri" id="shareCopy" style="margin-top:14px">招待リンクをコピー</button>
       <p class="hint" style="margin-inline:0">このリンクをLINEなどで送ると、開いた人もこの旅行に参加できます。リンクを知っている人は誰でも見て編集できるので、旅行のメンバー以外には送らないでください。</p>
-      <button type="button" class="sub" id="shareLeave">この端末で共有をやめる</button>
-      <p class="hint" style="margin-inline:0">やめても旅行のデータは消えません。リンクを開き直すか「前に参加した旅行」から、また参加できます。</p>
+      <p class="hint" style="margin-inline:0">ほかの旅行に切り替えるときは、画面上の旅行名をタップしてください。</p>
     </div>
 
     <div id="localOnly">
@@ -220,6 +236,46 @@ textarea{width:100%;min-height:96px;font:12px/1.4 ui-monospace,Menlo,monospace;p
   <button type="button" role="tab" data-go="settle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h12l-4-4M17 17H5l4 4"/></svg>精算<span class="badge" id="badge" hidden></span></button>
   <button type="button" role="tab" data-go="member"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.9.7 3.1 2.4 3.6 5.2"/></svg>メンバー</button>
 </nav>
+<dialog id="paySheet" aria-labelledby="pfH">
+  <form id="pf" autocomplete="off">
+    <h2 id="pfH">支払いを記録</h2>
+    <div class="card">
+      <div class="lab"><span>払った人</span></div>
+      <div class="chips" id="pfFrom" role="radiogroup" aria-label="払った人"></div>
+      <div class="lab"><span>受け取った人</span></div>
+      <div class="chips" id="pfTo" role="radiogroup" aria-label="受け取った人"></div>
+      <div class="lab"><span>金額</span></div>
+      <div class="amt"><span>¥</span><input id="pfAmt" type="number" inputmode="numeric" min="1" step="1" placeholder="0" aria-label="払った金額（円）"></div>
+      <p class="hint" id="pfHint" style="margin:-8px 0 14px"></p>
+      <div class="lab"><label for="pfMemo">メモ（任意）</label></div>
+      <input id="pfMemo" type="text" placeholder="例：PayPay、現金">
+    </div>
+    <button type="submit" class="pri">記録する</button>
+    <button type="button" class="sub" id="pfCancel">キャンセル</button>
+  </form>
+</dialog>
+<dialog id="sheet" aria-labelledby="sheetH">
+  <div id="vList">
+    <h2 id="sheetH">旅行を選ぶ</h2>
+    <div class="card flat" id="tripList"></div>
+    <button type="button" class="pri" id="newTrip">＋ 新しい旅行を作る</button>
+    <p class="hint">一覧はこのスマホの中だけに保存されます。ほかのメンバーには見えません。「外す」は一覧から消すだけで、旅行のデータは消えません。</p>
+    <button type="button" class="sub" id="sheetClose">閉じる</button>
+  </div>
+  <form id="vNew" hidden autocomplete="off">
+    <h2>新しい旅行</h2>
+    <div class="card">
+      <div class="lab"><label for="ntName">旅行の名前</label></div>
+      <input id="ntName" type="text" placeholder="例：北海道 2027">
+      <div class="lab"><span>メンバー</span><span id="ntCount"></span></div>
+      <div id="ntMembers"></div>
+      <button type="button" class="sub" id="ntAdd" style="margin-top:0">＋ 人を追加</button>
+    </div>
+    <button type="submit" class="pri">作成して切り替える</button>
+    <button type="button" class="sub" id="ntBack">戻る</button>
+    <p class="hint">空の状態から始まります。作成したら「メンバー」タブの招待リンクを、この旅行のメンバーだけに送ってください。</p>
+  </form>
+</dialog>
 <div class="toast" id="toast" role="status"><span id="toastT"></span><button type="button" id="toastU" hidden>取り消す</button></div>
 
 <script>
@@ -385,6 +441,18 @@ function settle(b){
   }
   return out;
 }
+/* 支払いの記録があっても組み合わせが入れ替わらないように：
+   立替だけで作った提案から、記録した支払いを同じ組み合わせで差し引く。
+   提案にない相手への支払い・提案より多い支払いがあるときだけ、全体を組み直す。 */
+function plan(b){
+  const base=settle(Object.fromEntries(Object.entries(b).map(([id,v])=>[id,{net:v.paid-v.owe}])));
+  for(const p of S.pays){
+    const t=base.find(x=>x.from===p.from&&x.to===p.to&&x.a>0);
+    if(!t||p.amount>t.a)return settle(b);
+    t.a-=p.amount;
+  }
+  return base.filter(t=>t.a>0);
+}
 
 /* ===== 画面 ===== */
 function go(t){
@@ -413,8 +481,9 @@ function render(skipNames){
   $('noFb').hidden=hasCfg();$('shareStart').disabled=!hasCfg();$('shareStart').style.opacity=hasCfg()?1:.5;
   if(T){$('tripTitle').textContent=S.title||'旅行';showSync()}
   else{$('inEb').textContent=editing?'記録を編集中':'立替を記録';
-    const l=ls.get(TRIPSKEY,[]);$('tripsBox').hidden=!(l.length&&hasCfg());
-    $('trips').innerHTML=l.map(x=>`<button type="button" data-trip="${esc(x.id)}"><span>${esc(x.title||'旅行')}</span><span class="m">開く ›</span></button>`).join('')}
+  }
+  $('tripbar').hidden=!hasCfg()&&!T;
+  $('tripBtnName').textContent=T?(S.title||'旅行'):'この端末だけの記録';
 
   // 記録
   const total=S.items.reduce((s,i)=>s+i.amount,0);
@@ -429,14 +498,14 @@ function render(skipNames){
     :'<li class="empty">記録がありません。<br>「入力」タブから立替を追加してください。</li>';
 
   // 精算
-  const b=balances(),tx=settle(b),tl=tx.reduce((s,t)=>s+t.a,0);
+  const b=balances(),tx=plan(b),tl=tx.reduce((s,t)=>s+t.a,0);
   window._tx=tx;
   $('total').textContent=tx.length?`残り${tx.length}回の送金で完了`:S.pays.length?'全員の精算が済んでいます':total?'精算は不要です':'まだ記録がありません';
   $('persub').textContent=`立替合計 ${yen(total)}・${S.members.length}人`+(tx.length?`・未精算 ${yen(tl)}`:'')+(S.pays.length?`・精算済み ${S.pays.length}件`:'');
-  $('tx').innerHTML=tx.length?tx.map((t,i)=>`<li><div class="pp">${esc(nameOf(t.from))}<span class="ar">→</span>${esc(nameOf(t.to))}</div><span class="a">${yen(t.a)}</span><button type="button" class="ck" data-pay="${i}" aria-label="${esc(nameOf(t.from))}から${esc(nameOf(t.to))}へ支払い済みにする">${IC.ok}</button></li>`).join('')
+  $('tx').innerHTML=tx.length?tx.map((t,i)=>`<li><button type="button" class="pp open" data-open="${i}">${esc(nameOf(t.from))}<span class="ar">→</span>${esc(nameOf(t.to))}<small>一部だけ払うときはタップ</small></button><span class="a">${yen(t.a)}</span><button type="button" class="ck" data-pay="${i}" aria-label="${esc(nameOf(t.from))}から${esc(nameOf(t.to))}へ支払い済みにする">${IC.ok}</button></li>`).join('')
     :`<li class="empty">${S.pays.length?'未精算の送金はありません。<br>このあと立替を追加すると、その分だけがここに出ます。':total?'全員の負担がちょうど釣り合っています。':'「入力」タブで立替を追加すると、<br>ここに「誰 → 誰 いくら」が出ます。'}</li>`;
   $('paidBox').hidden=!S.pays.length;
-  $('paid').innerHTML=S.pays.slice().reverse().map(p=>`<li><span class="done">${IC.ok}</span><div class="pp">${esc(nameOf(p.from))}<span class="ar">→</span>${esc(nameOf(p.to))}<div class="m">${esc(fmt(p.at))}</div></div><span class="a">${yen(p.amount)}</span><button type="button" class="link" data-unpay="${esc(p.id)}">取り消す</button></li>`).join('');
+  $('paid').innerHTML=S.pays.slice().reverse().map(p=>`<li><span class="done">${IC.ok}</span><div class="pp">${esc(nameOf(p.from))}<span class="ar">→</span>${esc(nameOf(p.to))}<div class="m">${esc(fmt(p.at))}${p.memo?'・'+esc(p.memo):''}</div></div><span class="a">${yen(p.amount)}</span><button type="button" class="link" data-unpay="${esc(p.id)}">取り消す</button></li>`).join('');
   $('bal').innerHTML=S.members.map(m=>{const v=b[m.id],d=v.net;
     return `<li><div class="top"><span class="nm">${esc(m.name)}</span><span class="net ${d>0?'p':d<0?'n':''}">${d>0?'受け取り '+yen(d):d<0?'支払い '+yen(-d):'精算済み'}</span></div><div class="m">立替 ${yen(v.paid)} ・ 負担 ${yen(v.owe)}${v.set?` ・ 精算済み ${sg(v.set)}`:''}</div></li>`}).join('');
 
@@ -480,20 +549,84 @@ $('addM').onclick=()=>{const m={id:uid(),name:'メンバー'+(S.members.length+1
 $('delM').onclick=()=>{const m=S.members.at(-1);if(!m)return;
   if(S.items.some(i=>i.payer===m.id||(i.parts||[]).includes(m.id))||S.pays.some(p=>p.from===m.id||p.to===m.id)){toast(`${m.name}を含む記録があるので外せません`);return}
   W().delMember(m.id)};
-$('tx').addEventListener('click',e=>{const i=e.target.closest('[data-pay]')?.dataset.pay;if(i==null)return;const t=(window._tx||[])[+i];if(!t)return;
+/* 支払いの記録（一部だけ・提案と違う相手でもOK） */
+const pf={from:null,to:null};
+function pfChips(){
+  const c=(k)=>S.members.map(m=>`<button type="button" class="chip" role="radio" aria-checked="${pf[k]===m.id}" aria-pressed="${pf[k]===m.id}" data-id="${esc(m.id)}" ${k==='to'&&m.id===pf.from?'disabled style="opacity:.35"':''}>${esc(m.name)}</button>`).join('');
+  $('pfFrom').innerHTML=c('from');$('pfTo').innerHTML=c('to');
+  const b=balances(),t=(window._tx||[]).find(x=>x.from===pf.from&&x.to===pf.to),owe=pf.from?-b[pf.from]?.net:0;
+  $('pfHint').textContent=!pf.from||!pf.to?'払った人と受け取った人を選んでください。'
+    :t?`提案では ${yen(t.a)}。一部だけ払ったときは、払った金額に変えてください。`
+    :owe>0?`${nameOf(pf.from)}さんの残りの支払いは ${yen(owe)} です（${nameOf(pf.to)}さんへの提案はありませんが、記録すると残りの計算が組み直されます）。`
+    :`${nameOf(pf.from)}さんに残りの支払いはありません。記録すると、その分を受け取る側として計算します。`}
+function openPay(t){pf.from=t?.from??null;pf.to=t?.to??null;$('pfAmt').value=t?t.a:'';$('pfMemo').value='';pfChips();
+  try{$('paySheet').showModal()}catch(e){$('paySheet').setAttribute('open','')}}
+const closePay=()=>{try{$('paySheet').close()}catch(e){$('paySheet').removeAttribute('open')}};
+$('payNew').onclick=()=>openPay(null);
+$('pfCancel').onclick=closePay;
+$('paySheet').addEventListener('click',e=>{if(e.target===$('paySheet'))closePay()});
+$('pfFrom').addEventListener('click',e=>{const id=e.target.closest('.chip')?.dataset.id;if(!id)return;pf.from=id;if(pf.to===id)pf.to=null;
+  const t=(window._tx||[]).find(x=>x.from===id&&(!pf.to||x.to===pf.to));if(t&&!pf.to)pf.to=t.to;pfChips()});
+$('pfTo').addEventListener('click',e=>{const id=e.target.closest('.chip')?.dataset.id;if(!id||id===pf.from)return;pf.to=id;pfChips()});
+$('pf').addEventListener('submit',e=>{e.preventDefault();
+  const amount=Math.round(Number($('pfAmt').value));
+  if(!pf.from||!pf.to){toast('払った人と受け取った人を選んでください');return}
+  if(!(amount>0)){toast('金額を入力してください');$('pfAmt').focus();return}
+  const p={id:uid(),from:pf.from,to:pf.to,amount,at:Date.now(),upTo:S.items.at(-1)?.id??null};
+  const memo=$('pfMemo').value.trim();if(memo)p.memo=memo;
+  W().putPay(p);closePay();
+  toast(`${nameOf(p.from)} → ${nameOf(p.to)} ${yen(amount)} を記録しました`,()=>W().delPay(p.id))});
+$('tx').addEventListener('click',e=>{
+  const o=e.target.closest('[data-open]')?.dataset.open;if(o!=null){const t=(window._tx||[])[+o];if(t)openPay(t);return}
+  const i=e.target.closest('[data-pay]')?.dataset.pay;if(i==null)return;const t=(window._tx||[])[+i];if(!t)return;
   const p={id:uid(),from:t.from,to:t.to,amount:t.a,at:Date.now(),upTo:S.items.at(-1)?.id??null};
   W().putPay(p);
   toast(`${nameOf(t.from)} → ${nameOf(t.to)} ${yen(t.a)} を精算済みに`,()=>W().delPay(p.id))});
 $('paid').addEventListener('click',e=>{const id=e.target.dataset.unpay;if(!id)return;const p=S.pays.find(x=>x.id===id);if(!p)return;W().delPay(id);
   toast('精算済みを取り消しました',()=>W().putPay(p))});
 $('copyRes').onclick=()=>{const tx=window._tx||[];const total=S.items.reduce((s,i)=>s+i.amount,0);
-  const lines=[`【${T&&S.title?S.title+'の':'旅行の'}精算】`,`立替合計 ${yen(total)}（${S.members.length}人）`,'',(S.pays.length?'▼ 残りの送金':'▼ 送金'),...(tx.length?tx.map(t=>`${nameOf(t.from)} → ${nameOf(t.to)}：${yen(t.a)}`):['なし（精算済み）']),...(S.pays.length?['','▼ 精算済み',...S.pays.map(p=>`${nameOf(p.from)} → ${nameOf(p.to)}：${yen(p.amount)}（${fmt(p.at)}）`)]:[]),'','― 内訳 ―',...S.items.map(i=>`・${i.desc||'（内容なし）'} ${yen(i.amount)}（${nameOf(i.payer)}立替／${(i.parts||[]).length}人割）`)];
+  const lines=[`【${T&&S.title?S.title+'の':'旅行の'}精算】`,`立替合計 ${yen(total)}（${S.members.length}人）`,'',(S.pays.length?'▼ 残りの送金':'▼ 送金'),...(tx.length?tx.map(t=>`${nameOf(t.from)} → ${nameOf(t.to)}：${yen(t.a)}`):['なし（精算済み）']),...(S.pays.length?['','▼ 精算済み',...S.pays.map(p=>`${nameOf(p.from)} → ${nameOf(p.to)}：${yen(p.amount)}（${fmt(p.at)}${p.memo?'・'+p.memo:''}）`)]:[]),'','― 内訳 ―',...S.items.map(i=>`・${i.desc||'（内容なし）'} ${yen(i.amount)}（${nameOf(i.payer)}立替／${(i.parts||[]).length}人割）`)];
   copy(lines.join('\n'),'結果をコピーしました')};
 // 共有
 $('shareStart').onclick=startShare;
-$('shareCopy').onclick=()=>copy(`${S.title||'旅行'}の割り勘に参加してね\n${location.origin}${location.pathname}#t=${T}`,'招待リンクをコピーしました');
-$('shareLeave').onclick=()=>{leave();toast('この端末だけの記録に戻りました')};
-$('trips').addEventListener('click',e=>{const id=e.target.closest('[data-trip]')?.dataset.trip;if(id)join(id)});
+$('shareCopy').onclick=()=>{const t=S.title||'旅行';copy(`【${t}】の割り勘に参加してね\n${location.origin}${location.pathname}#t=${T}`,`「${t}」の招待リンクをコピーしました`)};
+/* 旅行の切り替え */
+const sheet=$('sheet');
+function openSheet(){showList();try{sheet.showModal()}catch(e){sheet.setAttribute('open','')}}
+function closeSheet(){try{sheet.close()}catch(e){sheet.removeAttribute('open')}}
+function showList(){$('vList').hidden=false;$('vNew').hidden=true;
+  const l=ls.get(TRIPSKEY,[]),chk=on=>`<span class="mk">${on?IC.ok:''}</span>`;
+  $('tripList').innerHTML=`<div class="trow"><button type="button" class="sel" data-sel="">${chk(!T)}<span><b>この端末だけの記録</b><small>共有していない記録</small></span></button></div>`
+    +l.map(x=>`<div class="trow"><button type="button" class="sel" data-sel="${esc(x.id)}">${chk(x.id===T)}<span><b>${esc(x.title||'旅行')}</b><small>${x.id===T?'表示中':'共有'}</small></span></button><button type="button" class="rm" data-rm="${esc(x.id)}">外す</button></div>`).join('');
+  $('newTrip').disabled=!hasCfg();$('newTrip').style.opacity=hasCfg()?1:.5}
+$('tripBtn').onclick=openSheet;
+$('sheetClose').onclick=closeSheet;
+sheet.addEventListener('click',e=>{if(e.target===sheet)closeSheet()}); // 外側タップで閉じる
+$('tripList').addEventListener('click',e=>{
+  const sel=e.target.closest('[data-sel]'),rm=e.target.closest('[data-rm]');
+  if(sel){const id=sel.dataset.sel;closeSheet();if(id===(T||''))return;if(id)join(id);else{leave();toast('この端末だけの記録に切り替えました')}}
+  if(rm){const id=rm.dataset.rm,x=ls.get(TRIPSKEY,[]).find(y=>y.id===id);
+    if(rm.dataset.armed!=='1'){rm.dataset.armed='1';rm.textContent='本当に外す';setTimeout(()=>{if(rm.isConnected){rm.dataset.armed='';rm.textContent='外す'}},3000);return}
+    ls.set(TRIPSKEY,ls.get(TRIPSKEY,[]).filter(y=>y.id!==id));if(id===T)leave();showList();
+    toast(`「${x?.title||'旅行'}」を一覧から外しました`)}
+});
+// 新しい旅行
+const ntRow=v=>`<div class="nmrow"><input type="text" placeholder="名前" value="${esc(v)}" aria-label="メンバーの名前"><button type="button" class="ib del" data-x aria-label="この人を消す">${IC.del}</button></div>`;
+function ntCount(){$('ntCount').textContent=`${[...$('ntMembers').querySelectorAll('input')].filter(i=>i.value.trim()).length}人`}
+$('newTrip').onclick=()=>{$('vList').hidden=true;$('vNew').hidden=false;$('ntName').value='';$('ntMembers').innerHTML=['','',''].map(ntRow).join('');ntCount();$('ntName').focus()};
+$('ntBack').onclick=showList;
+$('ntAdd').onclick=()=>{$('ntMembers').insertAdjacentHTML('beforeend',ntRow(''));$('ntMembers').lastElementChild.querySelector('input').focus();ntCount()};
+$('ntMembers').addEventListener('click',e=>{if(e.target.closest('[data-x]')){e.target.closest('.nmrow').remove();ntCount()}});
+$('ntMembers').addEventListener('input',ntCount);
+$('vNew').addEventListener('submit',async e=>{e.preventDefault();
+  const title=$('ntName').value.trim(),names=[...$('ntMembers').querySelectorAll('input')].map(i=>i.value.trim()).filter(Boolean);
+  if(!title){toast('旅行の名前を入れてください');$('ntName').focus();return}
+  if(names.length<2){toast('メンバーを2人以上入れてください');return}
+  try{if(!await loadFb())throw 0}catch(err){toast('Firebase を読み込めませんでした');return}
+  const id=rid();
+  fb.setDoc(fb.doc(db,'trips',id),{title,createdAt:Date.now(),members:Object.fromEntries(names.map((n,i)=>[uid(),{name:n,order:i}]))}).catch(fail);
+  closeSheet();await join(id,true);remember(id,title);go('member');
+  toast(`「${title}」を作りました。招待リンクをこの旅行のメンバーに送ってください`)});
 addEventListener('hashchange',()=>{const id=tripFromHash();if(id&&id!==T)join(id)});
 // この端末だけのデータ
 $('bkCopy').onclick=()=>copy(JSON.stringify(LS),'データをコピーしました');
